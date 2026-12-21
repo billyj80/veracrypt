@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Warstwa_1" xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 256 256">
+  <!-- Generator: Adobe Illustrator 30.4.0, SVG Export Plug-In . SVG Version: 2.1.4 Build 226)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: #52b89b;
+      }
+
+      .st1 {
+        fill: #44b496;
+      }
+
+      .st2 {
+        fill: #3aa6ae;
+      }
+
+      .st3 {
+        fill: #3bacac;
+      }
+
+      .st4 {
+        fill: #3a6db3;
+      }
+
+      .st5 {
+        fill: #259ed2;
+      }
+
+      .st6 {
+        fill: #3bad91;
+      }
+
+      .st7 {
+        fill: #3088c8;
+      }
+
+      .st8 {
+        fill: url(#Gradient_bez_nazwy);
+      }
+
+      .st9 {
+        fill: #368f74;
+      }
+
+      .st10 {
+        fill: #27a7d4;
+      }
+
+      .st11 {
+        fill: #357abe;
+      }
+
+      .st12 {
+        fill: #5cba9d;
+      }
+
+      .st13 {
+        fill: #99d0bb;
+      }
+
+      .st14 {
+        fill: #35896c;
+      }
+
+      .st15 {
+        fill: #379b7f;
+      }
+
+      .st16 {
+        fill: #2a8ece;
+      }
+
+      .st17 {
+        fill: #6fc0a6;
+      }
+
+      .st18 {
+        fill: #3a9ab1;
+      }
+
+      .st19 {
+        fill: #20acd9;
+      }
+
+      .st20 {
+        fill: #88c9b2;
+      }
+
+      .st21 {
+        fill: #40ab86;
+      }
+
+      .st22 {
+        fill: #37a084;
+      }
+
+      .st23 {
+        fill: #3daaa0;
+      }
+
+      .st24 {
+        fill: #22697d;
+      }
+
+      .st25 {
+        fill: #3faa8d;
+      }
+
+      .st26 {
+        fill: #2f6b54;
+      }
+    </style>
+    <linearGradient id="Gradient_bez_nazwy" data-name="Gradient bez nazwy" x1="-505.02" y1="545.46" x2="-504.02" y2="544.46" gradientTransform="translate(129285 139636.84) scale(256 -256)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset=".58" stop-color="#f7f9ff"/>
+      <stop offset="1" stop-color="#eef2ff"/>
+    </linearGradient>
+  </defs>
+  <rect class="st8" y="0" width="256" height="256" rx="38" ry="38"/>
+  <g>
+    <path class="st19" d="M32.88,94.88L13.82,61.95h38.05s-18.98,32.93-18.98,32.93Z"/>
+    <path class="st10" d="M32.88,94.88l18.98-32.93,18.98,32.93h-37.97Z"/>
+    <path class="st5" d="M51.95,128.2l-19.06-32.93h38.05s-18.98,32.93-18.98,32.93Z"/>
+    <path class="st16" d="M51.95,128.2l18.98-32.93,18.98,32.93h-37.97Z"/>
+    <path class="st7" d="M70.93,160.74l-19.06-32.93h38.05s-18.98,32.93-18.98,32.93Z"/>
+    <path class="st11" d="M70.93,160.74l18.98-32.93,18.98,32.93h-37.97Z"/>
+    <path class="st4" d="M90.3,194.06l-19.06-32.93h38.05s-18.98,32.93-18.98,32.93Z"/>
+    <path class="st24" d="M90.3,194.06l18.98-32.93,18.98,32.93h-37.97Z"/>
+    <path class="st18" d="M128.27,194.06l-19.06-32.93h38.05s-18.98,32.93-18.98,32.93Z"/>
+    <path class="st2" d="M108.9,160.74l18.98-32.93,18.98,32.93h-37.97Z"/>
+    <path class="st3" d="M146.87,160.74l-19.06-32.93h38.05s-18.98,32.93-18.98,32.93Z"/>
+    <path class="st23" d="M128.27,128.2l18.98-32.93,19.06,32.93h-38.05Z"/>
+    <path class="st25" d="M166.24,128.2l-19.06-32.93h38.05s-18.98,32.93-18.98,32.93Z"/>
+    <path class="st21" d="M146.87,94.88l18.98-32.93,18.98,32.93h-37.97Z"/>
+    <path class="st26" d="M146.87,160.74l-19.06-32.93h38.05s-18.98,32.93-18.98,32.93Z"/>
+    <path class="st1" d="M128.27,128.2l18.98-32.93,18.98,32.93h-37.97Z"/>
+    <path class="st0" d="M166.24,128.2l-19.06-32.93h38.05s-18.98,32.93-18.98,32.93Z"/>
+    <path class="st12" d="M146.87,94.88l18.98-32.93,18.98,32.93h-37.97Z"/>
+    <path class="st17" d="M184.84,94.88l-19.06-32.93h38.05s-18.98,32.93-18.98,32.93Z"/>
+    <path class="st20" d="M184.84,94.88l18.98-32.93,19.06,32.93h-38.05Z"/>
+    <path class="st13" d="M222.81,94.88l-18.98-32.93h38.05s-19.06,32.93-19.06,32.93Z"/>
+    <path class="st22" d="M146.87,160.74l19.22-32.86,18.83,33.09-38.05-.23Z"/>
+    <path class="st14" d="M166.24,194.06l18.98-32.93,19.06,32.93h-38.05Z"/>
+    <path class="st15" d="M204.21,194.06l-19.06-32.93h38.05s-18.98,32.93-18.98,32.93Z"/>
+    <path class="st6" d="M204.21,194.06l18.98-32.93,18.98,32.93h-37.97Z"/>
+    <path class="st9" d="M166.24,194.06l-19.06-32.93h38.05s-18.98,32.93-18.98,32.93Z"/>
+  </g>
+</svg>

@@ -1,0 +1,408 @@
+import base64, hashlib, hmac, io, json, os, re, secrets, struct, subprocess, threading, time
+import qrcode, qrcode.image.svg
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+VAULTS, MNT = "/vaults", "/mnt/vc"
+USER = os.environ.get("UI_USERNAME") or "admin"
+PASS = os.environ.get("UI_PASSWORD", "")
+SESSIONS = set()
+PENDING = {}
+LOCK = threading.Lock()
+CONFIG = os.environ.get("CONFIG_FILE", "/data/settings.json")
+try:
+    with open(CONFIG) as f:
+        CFG = json.load(f)
+except FileNotFoundError:
+    CFG = {}
+
+def save():
+    with open(os.open(CONFIG + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        json.dump(CFG, f)
+    os.replace(CONFIG + ".tmp", CONFIG)
+
+def totp(secret, step):
+    h = hmac.new(base64.b32decode(secret), struct.pack(">Q", step), hashlib.sha1).digest()
+    o = h[-1] & 15
+    return f"{(struct.unpack('>I', h[o:o + 4])[0] & 0x7FFFFFFF) % 1000000:06d}"
+
+def match_step(secret, code, after=0):
+    now = int(time.time()) // 30
+    for step in (now - 1, now, now + 1):
+        if step > after and hmac.compare_digest(totp(secret, step).encode(), code.encode()):
+            return step
+
+def digest(code):
+    return hashlib.sha256(code.encode()).hexdigest()
+
+def check_code(code):
+    """Accept a fresh authenticator code or an unused recovery code."""
+    tf = CFG["twoFactor"]
+    code = re.sub(r"[\s-]", "", str(code)).lower()
+    step = match_step(tf["secret"], code, tf["last"])
+    if step:
+        tf["last"] = step
+    elif digest(code) in tf["recovery"]:
+        tf["recovery"].remove(digest(code))
+    else:
+        return False
+    save()
+    return True
+
+PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10151f"><title>VeraCrypt</title><link rel="icon" type="image/svg+xml" href="/icon.svg"><style>
+:root{color-scheme:dark;--bg:#10151f;--panel:#192231;--panel2:#202c3d;--line:#2c3a4e;--text:#edf3fb;--muted:#9aa9bc;--blue:#35b8ed}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,Segoe UI,sans-serif}[hidden]{display:none!important}
+.wrap{max-width:1120px;margin:auto;padding:34px 22px 60px}.top,.brand,.route{display:flex;align-items:center;gap:14px}.top{justify-content:space-between;flex-wrap:wrap;margin-bottom:28px}
+.logo{width:54px;height:54px;object-fit:contain}
+h1{font-size:23px;letter-spacing:-.5px;margin:0}h2{font-size:16px;margin:0 0 17px}.sub,.meta{color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;align-items:start}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:21px;min-width:0}
+.pill{border:1px solid #43566d;border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700;background:linear-gradient(180deg,#26364a,#1b293a);color:#e1eaf5}button.pill,a.pill{cursor:pointer}.pill{display:inline-flex;align-items:center;justify-content:center;height:40px;padding-top:0;padding-bottom:0;font-family:inherit;line-height:1;text-decoration:none;white-space:nowrap}
+.pill.on{color:#8cf0bd;border-color:#208b61;background:linear-gradient(180deg,#123b30,#102d27)}
+#list{display:grid;gap:10px}.route{justify-content:space-between;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:13px 14px;overflow-wrap:anywhere}
+form,.stack{display:grid;gap:12px}label{display:grid;gap:6px;color:var(--muted);font-size:12px}label.check{display:flex;align-items:center}
+input:not([type=checkbox]),.picker{width:100%;height:44px;padding:0 14px;border:1px solid #34445b;border-radius:11px;background:#111a27;color:var(--text);font:inherit;font-size:14px;text-align:left;outline:none}
+input:focus,.picker:focus-visible{border-color:var(--blue);box-shadow:0 0 0 3px #35b8ed26}input[type=checkbox]{accent-color:var(--blue)}.picker{cursor:pointer}
+.veil{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:18px;background:#050a12c7;backdrop-filter:blur(7px)}#login{background:var(--bg)}
+.box{width:min(420px,100%);max-height:80vh;overflow:auto;background:#192638;border:1px solid #34465d;border-radius:16px;padding:21px;box-shadow:0 24px 80px #000a}
+.pill svg{margin-right:7px}.pill.coffee{background:#fd0;border-color:#fd0;color:#000}.pill.coffee:hover{filter:brightness(1.05)}
+.btn{appearance:none;-webkit-appearance:none;border:1px solid #48c8f5;border-radius:11px;padding:10px 15px;font:inherit;font-weight:750;letter-spacing:.01em;cursor:pointer;background:linear-gradient(180deg,#42c4f2,#27aee4);color:#071a28;box-shadow:0 5px 16px #22b8ed20,inset 0 1px #ffffff55;transition:filter .16s,transform .16s,box-shadow .16s}.btn:hover:not(:disabled){filter:brightness(1.08);box-shadow:0 7px 20px #22b8ed35,inset 0 1px #ffffff66}.btn:active:not(:disabled){transform:translateY(1px)}.btn:focus-visible{outline:2px solid #8be0ff;outline-offset:3px}.btn.secondary{border-color:#435b75;background:linear-gradient(180deg,#30445c,#22354a);color:#e8f1fb;box-shadow:inset 0 1px #ffffff0a}.btn.danger{border-color:#87434d;background:linear-gradient(180deg,#59323c,#402630);color:#ffc0c5;box-shadow:inset 0 1px #ffffff0a}.btn:disabled{opacity:.5;cursor:not-allowed}.logout-pill{display:none;align-items:center;justify-content:center;min-height:39px;padding:9px 17px;border:1px solid #43566d;border-radius:999px;background:linear-gradient(180deg,#26364a,#1b293a);color:#e1eaf5;font-size:13px;font-weight:700;letter-spacing:.01em;box-shadow:inset 0 1px #ffffff0a;transition:.18s}.logout-pill:hover{border-color:#6b829d;background:linear-gradient(180deg,#30445c,#22354a)}.logout-pill:focus-visible{outline:2px solid var(--blue);outline-offset:3px}.logout-pill.icon-only{width:39px;padding:0}.picker-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 18px;border-bottom:1px solid #34445b}.picker-head h3{margin:0;font-size:16px}.picker-close{width:34px;height:34px;border:1px solid #43566d;border-radius:9px;background:#111a27;color:#dce7f4;font-size:20px;cursor:pointer}.status{display:inline-flex;align-items:center;justify-content:center;align-self:center;min-height:22px;line-height:1.2}.status.off{background:#3b3030;color:#f39a9a}.status.unknown{background:#3b3526;color:#e8c77d}
+.error{color:#ff9da4;font-size:13px;min-height:18px}.empty{color:var(--muted);padding:22px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+.dlg-veil{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(5,10,18,.78);backdrop-filter:blur(7px)}.dlg-veil.show{display:flex}
+.dlg-box{width:min(460px,100%);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;background:#192638;border:1px solid #34465d;border-radius:16px;box-shadow:0 24px 80px #000a}
+.dlg-head{display:flex;align-items:center;gap:10px;padding:17px 20px;border-bottom:1px solid #34445b}.dlg-head h3{margin:0;font-size:16px}
+.dlg-icon{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;background:#183a4a;color:var(--blue)}.dlg-box.danger .dlg-icon{background:#4a2530;color:#ff9da4}.dlg-box.warn .dlg-icon{background:#4a3410;color:#ffc778}
+.dlg-msg{padding:18px 20px;color:#cfdbe9;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto}
+.dlg-actions{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px 18px}.dlg-actions .btn{min-height:38px;padding:9px 18px;font-size:13px}
+.set-veil{position:fixed;inset:0;z-index:15;display:none;align-items:flex-start;justify-content:center;padding:28px 18px;overflow-y:auto;background:rgba(5,10,18,.78);backdrop-filter:blur(7px)}.set-veil.show{display:flex}
+.set-box{width:min(680px,100%);margin:auto;display:flex;flex-direction:column;background:#192638;border:1px solid #34465d;border-radius:16px;box-shadow:0 24px 80px #000a}
+.set-body{display:grid;gap:14px;padding:18px}
+.set-sec{border:1px solid #2f4057;border-radius:13px;padding:16px 16px 14px;background:#142031}
+.set-sec-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}.set-sec h4{margin:0;font-size:15px}
+.set-desc{margin:0 0 12px;color:var(--muted);font-size:12.5px;line-height:1.5}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.set-row.end{justify-content:flex-end}
+.set-val{font-weight:650;font-size:14px;overflow-wrap:anywhere}
+.set-sec .btn{min-height:36px;padding:8px 14px;font-size:13px;white-space:nowrap}
+.set-sec .meta{margin-top:2px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}
+.switch{position:relative;flex:0 0 auto;width:46px;height:26px;padding:0;border:1px solid #435b75;border-radius:999px;background:#22354a;cursor:pointer;transition:background .18s,border-color .18s}.switch .knob{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#e8f1fb;box-shadow:0 1px 3px #0006;transition:transform .18s}.switch[aria-checked="true"]{background:linear-gradient(180deg,#42c4f2,#27aee4);border-color:#48c8f5}.switch[aria-checked="true"] .knob{transform:translateX(20px);background:#fff}.switch:focus-visible{outline:2px solid #8be0ff;outline-offset:3px}.switch:disabled{opacity:.5;cursor:not-allowed}
+#githubLink{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none}
+#buyCoffee{display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;background:#ffdd00;border:1px solid #e6c700;color:#000;font-weight:650;box-shadow:none}#buyCoffee:hover:not(:disabled){background:#ffe433;border-color:#e6c700;color:#000;filter:none}
+.tfa-qr{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:12px 0}.tfa-qr img{width:180px;height:180px;border-radius:10px;background:#fff;padding:0;image-rendering:pixelated}
+.tfa-key{display:block;margin-top:6px;padding:8px 10px;border-radius:8px;background:#101a27;border:1px solid var(--line);color:#dce7f4;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;word-break:break-all;user-select:all}
+.tfa-codes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}.tfa-codes code{padding:9px 10px;text-align:center;border-radius:8px;background:#101a27;border:1px solid var(--line);color:#dce7f4;font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.05em;user-select:all}
+.tfa-form{display:grid;gap:12px;margin-top:6px}.tfa-form .error{min-height:0}.tfa-form .error:empty{display:none}
+@media(max-width:560px){.tfa-codes{grid-template-columns:1fr}.tfa-qr{justify-content:center}}
+.logout-pill{display:inline-flex;height:39px;cursor:pointer;font-family:inherit}.logout-pill.icon-only svg{display:block}.pill{height:39px}
+.status{font-size:11px;border-radius:20px;padding:4px 9px;background:#183c31;color:#66e0ad;white-space:nowrap}.status.off{background:#3b3030;color:#f39a9a}.status.unknown{background:#3b3526;color:#e8c77d}
+</style></head><body>
+<div class="veil" id="login" hidden><div class="box"><div class="brand"><img class="logo" src="/icon.svg" alt=""><div><h2 style="margin:0">Welcome back</h2><div class="sub">VeraCrypt Manager</div></div></div>
+<p class="sub">Sign in to manage your encrypted volumes.</p><form id="loginForm"><label>Username<input id="user" autocomplete="username" required></label>
+<label>Password<input id="pass" type="password" autocomplete="current-password" required></label><label id="codeRow" hidden>Authentication or recovery code<input id="code" autocomplete="one-time-code"></label><button class="btn">Sign in</button><div class="meta" id="err"></div></form></div></div>
+<div class="veil" id="pick" hidden><div class="box"><h2>Select volume file</h2><div class="stack" id="files"></div></div></div>
+<div class="set-veil" id="settingsVeil" role="presentation" aria-hidden="true"><section class="set-box" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+<header class="picker-head"><h3 id="setTitle">Settings</h3><button class="picker-close" id="setClose" type="button" aria-label="Close">×</button></header>
+<div class="set-body">
+<section class="set-sec" aria-labelledby="h-http">
+<div class="set-sec-head"><h4 id="h-http">Block HTTP</h4><span class="status unknown" id="httpState">…</span></div>
+<p class="set-desc" id="httpDesc">Only allow this app to be opened over HTTPS. Plain HTTP requests are refused.</p>
+<div class="set-row"><div><div class="set-val">HTTPS only</div><div class="meta" id="httpHint"></div></div><button class="switch" id="httpToggle" type="button" role="switch" aria-checked="false" aria-label="Block HTTP and allow HTTPS only" disabled><span class="knob" aria-hidden="true"></span></button></div>
+<div class="meta" id="httpNote"></div>
+</section>
+<section class="set-sec" aria-labelledby="h-tfa">
+<div class="set-sec-head"><h4 id="h-tfa">Two-factor authentication</h4><span class="status unknown" id="tfaState">…</span></div>
+<p class="set-desc">Ask for a code from an authenticator app each time you sign in, in addition to your password.</p>
+<div id="tfaBox"></div>
+</section>
+<div class="error" id="setErr" role="alert"></div>
+<section class="set-sec" aria-labelledby="h-support">
+<div class="set-sec-head"><h4 id="h-support">Support</h4></div>
+<p class="set-desc">If VeraCrypt Manager is useful to you, you can support its development.</p>
+<div class="set-row" style="justify-content:flex-start"><a class="btn" id="buyCoffee" href="https://buymeacoffee.com/billyj" target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a><a class="btn secondary" id="githubLink" href="https://github.com/billyj80/veracrypt" target="_blank" rel="noopener noreferrer"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>GitHub</a></div>
+</section>
+</div></section></div>
+<div class="dlg-veil" id="dlgVeil"><section class="dlg-box warn" role="alertdialog"><header class="dlg-head"><span class="dlg-icon">!</span><h3>Block HTTP</h3></header><div class="dlg-msg">Block plain HTTP?
+
+Only HTTPS connections will be allowed from now on. You are on HTTPS now, so you will not be locked out.</div><div class="dlg-actions"><button type="button" class="btn secondary" id="dlgCancel">Cancel</button><button type="button" class="btn" id="dlgOk">Block HTTP</button></div></section></div>
+<main class="wrap"><header class="top"><div class="brand"><img class="logo" src="/icon.svg" alt=""><div><h1>VeraCrypt Manager</h1><div class="sub">Mount encrypted volumes into ZimaOS Files</div></div></div>
+<div class="brand" style="flex-wrap:wrap"><div class="pill" id="count">Loading…</div><button class="logout-pill" id="out" type="button">Log out</button><button class="logout-pill icon-only" id="set" type="button" title="Settings" aria-label="Settings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></header>
+<div class="grid"><section class="panel"><h2>Mounted volumes</h2><div id="list"></div></section>
+<section class="panel"><h2>Mount a volume</h2><form id="mountForm"><label>Volume file<button type="button" class="picker" id="file">Choose a file…</button></label>
+<label>Password<input id="pw" type="password" autocomplete="off" required></label><label>PIM<input id="pim" type="number" min="0" placeholder="Leave empty if none"></label>
+<label class="check"><input id="ro" type="checkbox">Read-only</label><button class="btn" id="go">Mount</button><div class="meta" id="msg" role="status"></div></form></section></div></main>
+<script>
+const $=id=>document.getElementById(id),el=(t,c,x)=>Object.assign(document.createElement(t),{className:c,textContent:x});let file="";
+async function api(path,body){const r=await fetch(path,body&&{method:"POST",headers:{"X-VC":"1"},body:JSON.stringify(body)});
+const d=await r.json().catch(()=>({}));if(r.status===401)$("login").hidden=false;if(!r.ok)throw d;return d}
+function choose(f){file=f;$("file").textContent=f||"Choose a file…";$("pick").hidden=true}
+async function load(){const s=await api("/state");$("login").hidden=true;
+$("count").textContent=s.mounted.length+" mounted";$("count").classList.toggle("on",s.mounted.length>0);
+$("files").replaceChildren(...s.files.map(f=>{const b=el("button","picker",f);b.onclick=()=>choose(f);return b}));
+if(!s.files.length)$("files").append(el("div","meta","No files in /DATA/vera-vaults"));
+$("list").replaceChildren(...s.mounted.map(n=>{const d=el("div","route",""),b=el("button","btn danger","Unmount");b.onclick=()=>run("/unmount",{name:n});d.append(el("div","",n),b);return d}));
+if(!s.mounted.length)$("list").append(el("div","meta","Nothing mounted."))}
+async function run(path,body){$("msg").textContent="Working, this can take a minute…";$("go").disabled=true;
+try{$("msg").textContent=(await api(path,body)).msg}catch(e){$("msg").textContent="Request failed"}$("go").disabled=false;load().catch(()=>{})}
+$("file").onclick=()=>{$("pick").hidden=false;load().catch(()=>{})};$("pick").onclick=e=>{if(e.target===$("pick"))$("pick").hidden=true};
+$("mountForm").onsubmit=e=>{e.preventDefault();if(!file){$("msg").textContent="Choose a volume file";return}
+run("/mount",{file,password:$("pw").value,pim:$("pim").value,ro:$("ro").checked});$("pw").value=""};
+$("loginForm").onsubmit=async e=>{e.preventDefault();try{await api("/login",{user:$("user").value,password:$("pass").value,code:$("code").value});$("pass").value=$("code").value="";$("codeRow").hidden=true;$("err").textContent="";load()}
+catch(x){if(x.twofa){const had=!$("codeRow").hidden;$("codeRow").hidden=false;$("code").focus();$("err").textContent=had?"Wrong code":""}else $("err").textContent=x.msg||"Wrong username or password"}};
+let settingsData,tfaView="idle",tfaSetup=null,tfaCodes=null;
+const q=x=>document.querySelector(x),esc=v=>String(v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+async function call(url,o={}){try{return await api(url,o.method?JSON.parse(o.body||"{}"):undefined)}catch(x){throw new Error(x.msg||"Request failed")}}
+const showAlert=async m=>{q("#setErr").textContent=m};
+const askConfirm=()=>new Promise(done=>{const v=q("#dlgVeil"),end=ok=>{v.classList.remove("show");done(ok)};v.classList.add("show");q("#dlgOk").onclick=()=>end(true);q("#dlgCancel").onclick=()=>end(false)});
+// Block HTTP (HTTPS only)
+function renderHttpSec(){
+  const h=settingsData&&settingsData.httpsOnly;if(!h)return;
+  const on=h.enabled,t=q('#httpToggle');
+  const st=q('#httpState');st.className='status'+(on?'':' off');st.textContent=on?'HTTP blocked':'HTTP allowed';
+  t.setAttribute('aria-checked',on?'true':'false');
+  t.disabled=!on&&!h.viaHttps;
+  q('#httpHint').textContent=on?'Plain HTTP is refused':'Plain HTTP is allowed';
+  q('#httpNote').textContent=h.overridden
+    ?'ALLOW_HTTP=true is set on the container, so HTTP is still allowed. Remove it for this switch to take effect.'
+    :(!on&&!h.viaHttps?'You are connected over plain HTTP. Open the app through its HTTPS address to turn this on, otherwise you would lock yourself out.':'');
+}
+async function toggleHttpSetting(){
+  const h=settingsData.httpsOnly,enable=!h.enabled;
+  if(enable&&!await askConfirm('Block plain HTTP?\\n\\nOnly HTTPS connections will be allowed from now on. Anyone opening this app over HTTP (for example http://SERVER-IP:8197) will be refused. You are on HTTPS now, so you will not be locked out.',{title:'Block HTTP',confirmText:'Block HTTP',tone:'warn'}))return;
+  const t=q('#httpToggle');t.disabled=true;
+  try{
+    const r=await call('/settings',{method:'POST',body:JSON.stringify({blockHttp:enable})});
+    h.enabled=r.enabled;
+  }catch(e){await showAlert(e.message,{title:'Could not change HTTP access'})}
+  finally{renderHttpSec()}
+}
+q('#httpToggle').addEventListener('click',toggleHttpSetting);
+// Two-factor authentication
+async function copyText(text){
+  try{await navigator.clipboard.writeText(text);return true}catch{}
+  try{const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();return ok}catch{return false}
+}
+function renderTfa(){
+  const box=q('#tfaBox'),d=settingsData.twoFactor,on=d.enabled;
+  const st=q('#tfaState');st.className='status'+(on?'':' off');st.textContent=on?'Enabled':'Disabled';
+  if(tfaCodes){
+    box.innerHTML=`<div class="meta" style="white-space:normal">Two-factor authentication is on. Save these recovery codes somewhere safe. Each one works once if you lose access to your authenticator app. <b>They will not be shown again.</b></div>
+<div class="tfa-codes">${tfaCodes.map(c=>`<code>${esc(c)}</code>`).join('')}</div>
+<div class="set-row end"><button class="btn secondary" type="button" id="tfaCopy">Copy codes</button><button class="btn" type="button" id="tfaDone">I have saved them</button></div>`;
+    q('#tfaCopy').onclick=async e=>{const ok=await copyText(tfaCodes.join('\\n'));e.target.textContent=ok?'Copied':'Copy failed, select them manually'};
+    q('#tfaDone').onclick=()=>{tfaCodes=null;renderTfa()};
+  }else if(tfaView==='setup'&&tfaSetup){
+    const key=tfaSetup.secret.replace(/(.{4})/g,'$1 ').trim();
+    box.innerHTML=`<div class="meta" style="white-space:normal">1. Scan this QR code with an authenticator app such as Google Authenticator, Microsoft Authenticator, Authy or 1Password.</div>
+<div class="tfa-qr"><img src="${esc(tfaSetup.qr)}" alt="QR code for two-factor setup" width="180" height="180"><div style="min-width:0;flex:1 1 180px"><div class="meta" style="white-space:normal">Cannot scan? Enter this key in your app instead:</div><code class="tfa-key">${esc(key)}</code></div></div>
+<form class="tfa-form" id="tfaVerifyForm"><label>2. Enter the 6-digit code shown in the app<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" required></label>
+<div class="error" id="tfaErr" role="alert"></div>
+<div class="set-row end"><button class="btn secondary" type="button" id="tfaCancel">Cancel</button><button class="btn" type="submit" id="tfaVerifyBtn">Verify and enable</button></div></form>`;
+    q('#tfaCancel').onclick=tfaCancel;
+    q('#tfaVerifyForm').onsubmit=tfaVerify;
+    q('#tfaVerifyForm input').focus();
+  }else if(tfaView==='disable'){
+    box.innerHTML=`<form class="tfa-form" id="tfaDisableForm"><div class="meta" style="white-space:normal">To turn off two-factor authentication, confirm your password and enter a current code (or a recovery code).</div>
+<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+<label>Authentication code<input name="code" inputmode="text" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="14" placeholder="123456" required></label>
+<div class="error" id="tfaErr" role="alert"></div>
+<div class="set-row end"><button class="btn secondary" type="button" id="tfaCancel">Cancel</button><button class="btn danger" type="submit" id="tfaDisableBtn">Disable 2FA</button></div></form>`;
+    q('#tfaCancel').onclick=()=>{tfaView='idle';renderTfa()};
+    q('#tfaDisableForm').onsubmit=tfaDisable;
+    q('#tfaDisableForm input').focus();
+  }else if(on){
+    box.innerHTML=`<div class="set-row"><div class="meta" style="white-space:normal">${d.recoveryLeft} recovery code${d.recoveryLeft===1?'':'s'} left</div><button class="btn danger" type="button" id="tfaOff">Disable 2FA</button></div>`;
+    q('#tfaOff').onclick=()=>{tfaView='disable';renderTfa()};
+  }else{
+    box.innerHTML=`<div class="set-row end"><button class="btn" type="button" id="tfaOn">Enable 2FA</button></div>`;
+    q('#tfaOn').onclick=tfaStart;
+  }
+}
+async function tfaStart(){
+  const b=q('#tfaOn');if(b)b.disabled=true;
+  try{tfaSetup=await call('/2fa/setup',{method:'POST'});tfaView='setup';renderTfa()}
+  catch(e){if(b)b.disabled=false;await showAlert(e.message,{title:'Could not start setup'})}
+}
+async function tfaCancel(){tfaSetup=null;tfaView='idle';renderTfa()}
+async function tfaVerify(e){
+  e.preventDefault();
+  const btn=q('#tfaVerifyBtn');btn.disabled=true;q('#tfaErr').textContent='';
+  try{
+    const r=await call('/2fa/enable',{method:'POST',body:JSON.stringify({code:new FormData(e.currentTarget).get('code')})});
+    tfaCodes=r.recoveryCodes;tfaSetup=null;tfaView='idle';
+    settingsData.twoFactor={enabled:true,recoveryLeft:r.recoveryCodes.length};renderTfa();
+  }catch(err){q('#tfaErr').textContent=err.message;btn.disabled=false}
+}
+async function tfaDisable(e){
+  e.preventDefault();
+  const btn=q('#tfaDisableBtn');btn.disabled=true;q('#tfaErr').textContent='';
+  const f=new FormData(e.currentTarget);
+  try{
+    await call('/2fa/disable',{method:'POST',body:JSON.stringify({password:f.get('password'),code:f.get('code')})});
+    settingsData.twoFactor={enabled:false,recoveryLeft:0};tfaView='idle';renderTfa();
+  }catch(err){q('#tfaErr').textContent=err.message;btn.disabled=false}
+}
+async function openSettings(){tfaView="idle";tfaSetup=tfaCodes=null;q("#setErr").textContent="";q("#settingsVeil").classList.add("show");
+try{settingsData=await call("/settings");renderHttpSec();renderTfa()}catch(x){showAlert(x.message)}}
+const closeSettings=()=>q("#settingsVeil").classList.remove("show");
+q("#set").onclick=openSettings;q("#setClose").onclick=closeSettings;q("#settingsVeil").onclick=e=>{if(e.target===q("#settingsVeil"))closeSettings()};
+$("out").onclick=async()=>{await api("/logout",{});location.reload()};
+load().catch(()=>{})
+</script></body></html>"""
+
+def files():
+    out = []
+    for root, _, names in os.walk(VAULTS):
+        out += [os.path.relpath(os.path.join(root, n), VAULTS) for n in names]
+    return sorted(out)
+
+def mounted():
+    with open("/proc/mounts") as f:
+        points = [l.split()[1].replace("\\040", " ") for l in f]
+    return sorted({p[len(MNT) + 1:] for p in points if p.startswith(MNT + "/")})
+
+def vc(args, stdin=None):
+    try:
+        r = subprocess.run(["veracrypt", "--text", "--non-interactive", *args], input=stdin,
+                           capture_output=True, text=True, timeout=300)
+        return r.returncode == 0, (r.stderr or r.stdout).strip()
+    except subprocess.TimeoutExpired:
+        return False, "VeraCrypt timed out"
+
+def mount(d):
+    f, pw, pim = d.get("file", ""), d.get("password", ""), str(d.get("pim") or "0")
+    if f not in files() or not pw or not pim.isdigit():
+        return "Choose a file and enter its password"
+    name = re.sub(r"[^\w .-]", "_", os.path.splitext(os.path.basename(f))[0]).strip(". ") or "volume"
+    if name in mounted():
+        return f"'{name}' is already mounted"
+    target = os.path.join(MNT, name)
+    os.makedirs(target, exist_ok=True)
+    args = ["--stdin", f"--pim={pim}", "--keyfiles=", "--protect-hidden=no"]
+    if d.get("ro"):
+        args.append("--mount-options=readonly")
+    args += os.environ.get("VC_EXTRA", "").split()
+    ok, err = vc(args + ["--mount", os.path.join(VAULTS, f), target], pw + "\n")
+    return f"Mounted as {name}" if ok else f"Mount failed: {err}"
+
+def unmount(d):
+    name = d.get("name", "")
+    if name not in mounted():
+        return "Not mounted"
+    ok, err = vc(["--dismount", os.path.join(MNT, name)])
+    return f"Unmounted {name}" if ok else f"Unmount failed (is a file open?): {err}"
+
+class H(BaseHTTPRequestHandler):
+    def send(self, body, kind="application/json", code=200, cookie=None):
+        data = body.encode()
+        self.send_response(code)
+        if cookie:
+            self.send_header("Set-Cookie", cookie + "; Path=/; HttpOnly; SameSite=Strict")
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def token(self):
+        m = re.search(r"\bvc=([\w-]+)", self.headers.get("Cookie", ""))
+        return m.group(1) if m else ""
+
+    def via_https(self):
+        return self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https"
+
+    def blocked(self):
+        if not CFG.get("blockHttp") or self.via_https() or os.environ.get("ALLOW_HTTP") == "true":
+            return False
+        self.send("HTTPS only", "text/plain", 403)
+        return True
+
+    def do_GET(self):
+        if self.blocked():
+            return
+        if self.path == "/settings":
+            if self.token() not in SESSIONS:
+                return self.send("{}", code=401)
+            tf = CFG.get("twoFactor")
+            return self.send(json.dumps({
+                "httpsOnly": {"enabled": bool(CFG.get("blockHttp")), "viaHttps": self.via_https(),
+                              "overridden": bool(CFG.get("blockHttp")) and os.environ.get("ALLOW_HTTP") == "true"},
+                "twoFactor": {"enabled": bool(tf), "recoveryLeft": len(tf["recovery"]) if tf else 0}}))
+        if self.path == "/icon.svg":
+            with open(os.path.join(os.path.dirname(__file__), "icon.svg"), encoding="utf-8") as f:
+                return self.send(f.read(), "image/svg+xml")
+        if self.path != "/state":
+            return self.send(PAGE, "text/html")
+        if self.token() not in SESSIONS:
+            return self.send("{}", code=401)
+        self.send(json.dumps({"files": files(), "mounted": mounted()}))
+
+    def do_POST(self):
+        if self.blocked():
+            return
+        if self.headers.get("X-VC") != "1":
+            return self.send("{}", code=403)
+        data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+        if self.path == "/login":
+            with LOCK:  # one attempt at a time, to slow guessing
+                ok = hmac.compare_digest(str(data.get("user", "")).encode(), USER.encode()) and hmac.compare_digest(
+                    str(data.get("password", "")).encode(), PASS.encode())
+                need = ok and "twoFactor" in CFG
+                if need and data.get("code"):
+                    ok = check_code(data["code"])
+                    need = not ok
+                if need and not data.get("code"):
+                    return self.send('{"twofa": true}', code=401)
+                if not ok:
+                    time.sleep(2)
+                    return self.send(json.dumps({"twofa": bool(need)}), code=401)
+            token = secrets.token_urlsafe(32)
+            SESSIONS.add(token)
+            return self.send("{}", cookie="vc=" + token)
+        if self.token() not in SESSIONS:
+            return self.send("{}", code=401)
+        if self.path == "/logout":
+            SESSIONS.discard(self.token())
+            return self.send("{}", cookie="vc=; Max-Age=0")
+        if self.path == "/settings":
+            on = bool(data.get("blockHttp"))
+            if on and not self.via_https():
+                return self.send('{"msg": "Use HTTPS first"}', code=400)
+            with LOCK:
+                CFG["blockHttp"] = on
+                save()
+            return self.send(json.dumps({"enabled": on}))
+        if self.path == "/2fa/setup" and "twoFactor" not in CFG:
+            secret = base64.b32encode(secrets.token_bytes(20)).decode()
+            PENDING[self.token()] = secret
+            out = io.BytesIO()
+            uri = f"otpauth://totp/VeraCrypt?secret={secret}&issuer=VeraCrypt"
+            qrcode.make(uri, image_factory=qrcode.image.svg.SvgPathImage).save(out)
+            return self.send(json.dumps({"secret": secret, "qr": "data:image/svg+xml;base64," + base64.b64encode(out.getvalue()).decode()}))
+        if self.path == "/2fa/enable" and self.token() in PENDING:
+            secret = PENDING[self.token()]
+            step = match_step(secret, str(data.get("code", "")).strip())
+            if not step:
+                return self.send('{"msg": "Wrong code"}', code=400)
+            codes = [secrets.token_hex(5) for _ in range(8)]
+            with LOCK:
+                CFG["twoFactor"] = {"secret": secret, "last": step, "recovery": [digest(c) for c in codes]}
+                save()
+            PENDING.clear()
+            SESSIONS.intersection_update({self.token()})
+            return self.send(json.dumps({"recoveryCodes": codes}))
+        if self.path == "/2fa/disable" and "twoFactor" in CFG:
+            with LOCK:
+                if not hmac.compare_digest(str(data.get("password", "")).encode(), PASS.encode()) or not check_code(data.get("code", "")):
+                    time.sleep(2)
+                    return self.send('{"msg": "Wrong password or code"}', code=400)
+                del CFG["twoFactor"]
+                save()
+            return self.send("{}")
+        action = {"/mount": mount, "/unmount": unmount}.get(self.path)
+        if not action:
+            return self.send("{}", code=404)
+        self.send(json.dumps({"msg": action(data)}))
+
+if __name__ == "__main__":
+    if PASS in ("", "change-me"):
+        raise SystemExit("Set UI_PASSWORD in docker-compose.yml")
+    ThreadingHTTPServer(("", 8097), H).serve_forever()
