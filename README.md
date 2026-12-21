@@ -10,7 +10,7 @@ A Docker container with the VeraCrypt console and a web page to mount and unmoun
 2. Over SSH, from this folder:
 
        sudo mkdir -p /DATA/vera-vaults /DATA/vera-drives
-       sudo docker compose up -d --build
+       sudo docker compose pull && sudo docker compose up -d
 
 3. Put your volume files in `/DATA/vera-vaults`.
 4. Open `http://<nas-ip>:8197` and sign in.
