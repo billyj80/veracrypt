@@ -55,7 +55,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name=
 .wrap{max-width:1120px;margin:auto;padding:34px 22px 60px}.top,.brand,.route{display:flex;align-items:center;gap:14px}.top{justify-content:space-between;flex-wrap:wrap;margin-bottom:28px}
 .logo{width:54px;height:54px;object-fit:contain}
 h1{font-size:23px;letter-spacing:-.5px;margin:0}h2{font-size:16px;margin:0 0 17px}.sub,.meta{color:var(--muted);font-size:12px}
-.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;align-items:start}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;align-items:stretch}@media(max-width:760px){.grid{grid-template-columns:1fr}}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:21px;min-width:0}
 .pill{border:1px solid #43566d;border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700;background:linear-gradient(180deg,#26364a,#1b293a);color:#e1eaf5}button.pill,a.pill{cursor:pointer}.pill{display:inline-flex;align-items:center;justify-content:center;height:40px;padding-top:0;padding-bottom:0;font-family:inherit;line-height:1;text-decoration:none;white-space:nowrap}
 .pill.on{color:#8cf0bd;border-color:#208b61;background:linear-gradient(180deg,#123b30,#102d27)}
