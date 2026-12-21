@@ -18,3 +18,13 @@ services:
       - /dev:/dev
       - /DATA/vera-vaults:/vaults
       - /DATA/vera-drives:/mnt/vc:rshared
+x-casaos:
+  hostname: ""
+  icon: https://raw.githubusercontent.com/billyj80/veracrypt/refs/heads/main/icon.svg
+  id: veracrypt.docker
+  index: /
+  main: veracrypt
+  port_map: "8197"
+  scheme: http
+  title:
+    custom: Veracrypt
