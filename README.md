@@ -1,15 +1,26 @@
-# VeraCrypt for ZimaOS 2.0
+# VeraCrypt for ZimaOS 2.2
 
 Mount your VeraCrypt volumes on ZimaOS and access them from the Files app.
 
 A Docker container with the VeraCrypt console and a web page to create, mount, unmount and delete encrypted volume files and change their passwords (amd64).
+
+## What's new in 2.2
+
+**Confirmation popups**
+- Creating a volume or changing a password now asks you to confirm first.
+- A popup tells you when the job has finished, and whether it worked.
+
+## What's new in 2.1
+
+**Manage volumes**
+- A new hard drive button sits beside Settings.
+- Create, change password and delete now live together in one window, keeping the main page clean.
 
 ## What's new in 2.0
 
 - Create new volumes (exFAT, ext4, NTFS or FAT).
 - Change a volume's password and PIM.
 - Delete volumes, after typing the file name and confirming.
-- A new Manage volumes window (hard drive button) holds create, change password and delete.
 - The PIM is now hidden like a password, without number arrows.
 - Eye buttons show or hide passwords and PIMs, including on the sign-in screen.
 - Warnings, file lists and dropdowns use popups in the app's own theme.

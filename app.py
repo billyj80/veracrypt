@@ -155,11 +155,13 @@ for(const id of["hfile","dfile"]){const v=$(id).value;$(id).replaceChildren(new 
 $("list").replaceChildren(...s.mounted.map(n=>{const d=el("div","route",""),b=el("button","btn danger","Unmount");b.onclick=()=>run("/unmount",{name:n});d.append(el("div","",n),b);return d}));
 if(!s.mounted.length)$("list").append(el("div","meta","Nothing mounted."))}
 let timer,wasBusy=false;
-function showJob(j){if(wasBusy&&!j.busy&&j.msg.includes("failed"))warn(j.msg,"Something went wrong");wasBusy=j.busy;$("job").textContent=j.msg;document.querySelectorAll(".job").forEach(b=>b.disabled=j.busy);clearTimeout(timer);if(j.busy)timer=setTimeout(()=>load().catch(()=>{}),3000)}
-async function startJob(form,path,body){try{const r=await api(path,body);if(r.started){$(form).reset();hideAll(form)}await load();if(!r.started)warn(r.msg)}catch(e){warn("Request failed")}$("job").scrollIntoView({block:"nearest"})}
-$("createForm").onsubmit=e=>{e.preventDefault();if($("cpw").value!==$("cpw2").value){warn("The passwords do not match");return}
+function showJob(j){if(wasBusy&&!j.busy)warn(j.msg,j.msg.includes("failed")?"Something went wrong":"Done");wasBusy=j.busy;$("job").textContent=j.msg;document.querySelectorAll(".job").forEach(b=>b.disabled=j.busy);clearTimeout(timer);if(j.busy)timer=setTimeout(()=>load().catch(()=>{}),3000)}
+async function startJob(form,path,body){try{const r=await api(path,body);if(r.started){$(form).reset();hideAll(form);wasBusy=true}await load();if(!r.started)warn(r.msg)}catch(e){warn("Request failed")}$("job").scrollIntoView({block:"nearest"})}
+$("createForm").onsubmit=async e=>{e.preventDefault();if($("cpw").value!==$("cpw2").value){warn("The passwords do not match");return}
+if(!await askConfirm("Create "+$("cname").value.trim()+"?\\nSize: "+$("csize").value+" "+$("cunit").value+"B\\nFile system: "+$("cfs").value,{title:"Create volume",confirmText:"Create"}))return;
 startJob("createForm","/create",{name:$("cname").value,size:$("csize").value,unit:$("cunit").value,fs:$("cfs").value,password:$("cpw").value,pim:$("cpim").value})};
-$("changeForm").onsubmit=e=>{e.preventDefault();if($("hpw").value!==$("hpw2").value){warn("The new passwords do not match");return}
+$("changeForm").onsubmit=async e=>{e.preventDefault();if($("hpw").value!==$("hpw2").value){warn("The new passwords do not match");return}
+if(!await askConfirm("Change the password and PIM for "+$("hfile").value+"?\\nThe old password will stop working on this file.",{title:"Change password",confirmText:"Change"}))return;
 startJob("changeForm","/change",{file:$("hfile").value,hash:$("hhash").value,password:$("hold").value,pim:$("holdpim").value,newPassword:$("hpw").value,newPim:$("hpim").value})};
 $("dfile").onchange=()=>{$("dconfirm").value=""};
 $("deleteForm").onsubmit=async e=>{e.preventDefault();const f=$("dfile").value;if($("dconfirm").value!==f){warn("The name you typed does not match");return}
