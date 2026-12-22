@@ -113,6 +113,11 @@ input:focus,select:focus,.picker:focus-visible{border-color:var(--blue);box-shad
 <div class="set-row"><div><div class="set-val">HTTPS only</div><div class="meta" id="httpHint"></div></div><button class="switch" id="httpToggle" type="button" role="switch" aria-checked="false" aria-label="Block HTTP and allow HTTPS only" disabled><span class="knob" aria-hidden="true"></span></button></div>
 <div class="meta" id="httpNote"></div>
 </section>
+<section class="set-sec" aria-labelledby="h-user">
+<div class="set-sec-head"><h4 id="h-user">Sign-in screen</h4></div>
+<p class="set-desc">Fill in your username on this device, so you only type your password. Don't turn this on for a shared computer.</p>
+<div class="set-row"><div class="set-val">Remember username</div><button class="switch" id="userToggle" type="button" role="switch" aria-checked="false" aria-label="Remember username"><span class="knob" aria-hidden="true"></span></button></div>
+</section>
 <section class="set-sec" aria-labelledby="h-tfa">
 <div class="set-sec-head"><h4 id="h-tfa">Two-factor authentication</h4><span class="status unknown" id="tfaState">…</span></div>
 <p class="set-desc">Ask for a code from an authenticator app each time you sign in, in addition to your password.</p>
@@ -190,9 +195,18 @@ function syncSelects(){for(const[sel,b]of selects)b.textContent=sel.selectedOpti
 document.addEventListener("reset",()=>setTimeout(syncSelects));syncSelects();
 $("mountForm").onsubmit=e=>{e.preventDefault();if(!file){warn("Choose a volume file");return}
 run("/mount",{file,password:$("pw").value,pim:$("pim").value,ro:$("ro").checked});$("pw").value=$("pim").value="";hideAll("mountForm")};
-$("loginForm").onsubmit=async e=>{e.preventDefault();try{await api("/login",{user:$("user").value,password:$("pass").value,code:$("code").value});$("pass").value=$("code").value="";hideAll("loginForm");$("codeRow").hidden=true;$("err").textContent="";load()}
+$("loginForm").onsubmit=async e=>{e.preventDefault();try{await api("/login",{user:$("user").value,password:$("pass").value,code:$("code").value});if(savedUser())storeUser($('user').value);$("pass").value=$("code").value="";hideAll("loginForm");$("codeRow").hidden=true;$("err").textContent="";load()}
 catch(x){if(x.twofa){const had=!$("codeRow").hidden;$("codeRow").hidden=false;$("code").focus();$("err").textContent=had?"Wrong code":""}else $("err").textContent=x.msg||"Wrong username or password"}};
 let settingsData,tfaView="idle",tfaSetup=null,tfaCodes=null;
+const USER_KEY='vcUsername';
+const savedUser=()=>{try{return localStorage.getItem(USER_KEY)||''}catch(e){return ''}};
+function storeUser(name){try{name?localStorage.setItem(USER_KEY,name):localStorage.removeItem(USER_KEY)}catch(e){}}
+function renderUserSec(){$('userToggle').setAttribute('aria-checked',!!savedUser())}
+$('userToggle').addEventListener('click',()=>{
+  if(savedUser())storeUser('');else if(settingsData)storeUser(settingsData.username);
+  renderUserSec();
+});
+$('user').value=savedUser();
 const q=x=>document.querySelector(x),esc=v=>String(v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 async function call(url,o={}){try{return await api(url,o.method?JSON.parse(o.body||"{}"):undefined)}catch(x){throw new Error(x.msg||"Request failed")}}
 const showAlert=(m,o={})=>warn(m,o.title||"Something went wrong");
@@ -298,7 +312,7 @@ async function tfaDisable(e){
   }catch(err){q('#tfaErr').textContent=err.message;btn.disabled=false}
 }
 async function openSettings(){tfaView="idle";tfaSetup=tfaCodes=null;q("#setErr").textContent="";q("#settingsVeil").classList.add("show");
-try{settingsData=await call("/settings");renderHttpSec();renderTfa()}catch(x){showAlert(x.message)}}
+try{settingsData=await call("/settings");renderHttpSec();renderTfa();renderUserSec()}catch(x){showAlert(x.message)}}
 const closeSettings=()=>q("#settingsVeil").classList.remove("show");
 const closeManage=()=>{q("#manageVeil").classList.remove("show");for(const f of["createForm","changeForm","renameForm","deleteForm"]){$(f).reset();hideAll(f)}};
 const tabs=[...document.querySelectorAll(".tabs button")];
@@ -307,7 +321,7 @@ tabs.forEach(b=>b.onclick=()=>showTab(b.dataset.form));
 $("manage").onclick=()=>{showTab("createForm");q("#manageVeil").classList.add("show");load().catch(()=>{})};$("manClose").onclick=closeManage;$("manageVeil").onclick=e=>{if(e.target===$("manageVeil"))closeManage()};
 q("#set").onclick=openSettings;q("#setClose").onclick=closeSettings;q("#settingsVeil").onclick=e=>{if(e.target===q("#settingsVeil"))closeSettings()};
 $("out").onclick=async()=>{await api("/logout",{});location.reload()};
-load().catch(()=>{})
+load().catch(()=>{if($('user').value)$('pass').focus()})
 </script></body></html>"""
 
 def files():
@@ -502,6 +516,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send("{}", code=401)
             tf = CFG.get("twoFactor")
             return self.send(json.dumps({
+                "username": USER,
                 "httpsOnly": {"enabled": bool(CFG.get("blockHttp")), "viaHttps": self.via_https(),
                               "overridden": bool(CFG.get("blockHttp")) and os.environ.get("ALLOW_HTTP") == "true"},
                 "twoFactor": {"enabled": bool(tf), "recoveryLeft": len(tf["recovery"]) if tf else 0}}))

@@ -1,8 +1,14 @@
-# VeraCrypt for ZimaOS 2.4
+# VeraCrypt for ZimaOS 2.5
 
 Mount your VeraCrypt volumes on ZimaOS and access them from the Files app.
 
 A Docker container with the VeraCrypt console and a web page to create, mount, unmount, rename and delete encrypted volume files and change their passwords (amd64).
+
+## What's new in 2.5
+
+**Quicker sign-in**
+- A new **Remember username** switch in Settings fills in your username, so you only type your password.
+- It is off by default and applies only to the browser where you turn it on.
 
 ## What's new in 2.4
 
@@ -127,6 +133,7 @@ Creating a volume and changing a password run in the background, one at a time. 
 
 ## Settings
 
+- **Remember username**: fills in your username on the sign-in screen. It is saved in that browser only, so turn it on on each device you use. The password is never saved by this switch.
 - **Block HTTP**: allows HTTPS only. Put the app behind HTTPS first (for example Tailscale Serve), then turn it on from the HTTPS address. Locked out? Set `ALLOW_HTTP` to `true` and run `sudo docker compose up -d`.
 - **Two-factor authentication**: scan the QR code with an authenticator app and save the recovery codes.
 
