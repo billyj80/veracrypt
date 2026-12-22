@@ -9,6 +9,7 @@ A Docker container with the VeraCrypt console and a web page to create, mount, u
 - Create new volumes (exFAT, ext4, NTFS or FAT).
 - Change a volume's password and PIM.
 - Delete volumes, after typing the file name and confirming.
+- A new Manage volumes window (hard drive button) holds create, change password and delete.
 - The PIM is now hidden like a password, without number arrows.
 - Eye buttons show or hide passwords and PIMs, including on the sign-in screen.
 - Warnings, file lists and dropdowns use popups in the app's own theme.
@@ -81,6 +82,8 @@ If mounted volumes don't appear in Files, ZimaOS may have dropped the `rshared` 
 Mounted volumes appear in Files under `vera-drives/`.
 
 ## Managing volumes
+
+Click the hard drive button next to Settings to open **Manage volumes**.
 
 - **Create**: enter a file name, size, file system and password. Volumes use AES with SHA-512 and are saved in `/DATA/vera-vaults`.
 - **Change password**: unmount the volume first and keep a backup copy of the file. Choose the current hash algorithm if you know it, because automatic detection can take many minutes.
