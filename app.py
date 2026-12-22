@@ -61,8 +61,12 @@ h1{font-size:23px;letter-spacing:-.5px;margin:0}h2{font-size:16px;margin:0 0 17p
 .pill.on{color:#8cf0bd;border-color:#208b61;background:linear-gradient(180deg,#123b30,#102d27)}
 #list{display:grid;gap:10px}.route{justify-content:space-between;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:13px 14px;overflow-wrap:anywhere}
 form,.stack{display:grid;gap:12px}label{display:grid;gap:6px;color:var(--muted);font-size:12px}label.check{display:flex;align-items:center}
-input:not([type=checkbox]),.picker{width:100%;height:44px;padding:0 14px;border:1px solid #34445b;border-radius:11px;background:#111a27;color:var(--text);font:inherit;font-size:14px;text-align:left;outline:none}
-input:focus,.picker:focus-visible{border-color:var(--blue);box-shadow:0 0 0 3px #35b8ed26}input[type=checkbox]{accent-color:var(--blue)}.picker{cursor:pointer}
+input:not([type=checkbox]),select,.picker{width:100%;height:44px;padding:0 14px;border:1px solid #34445b;border-radius:11px;background:#111a27;color:var(--text);font:inherit;font-size:14px;text-align:left;outline:none}
+.field{display:grid;gap:6px}.field>label{display:block}.reveal{position:relative;display:block}.reveal input:not([type=checkbox]){padding-right:48px}.reveal input::-ms-reveal{display:none}
+.eye{position:absolute;top:0;right:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:11px;background:none;color:var(--muted);cursor:pointer}.eye:hover{color:var(--text)}.eye:focus-visible{outline:2px solid var(--blue);outline-offset:-4px}.eye:not(.on) .slash{display:none}
+.more{margin-top:18px;align-items:start}#job{margin-top:14px;font-size:14px}
+select.native{display:none}.pick-list{padding:16px 18px;overflow-y:auto}.pick-list .picker{flex:0 0 auto}.pick-list .picker.sel{border-color:var(--blue)}
+input:focus,select:focus,.picker:focus-visible{border-color:var(--blue);box-shadow:0 0 0 3px #35b8ed26}input[type=checkbox]{accent-color:var(--blue)}.picker{cursor:pointer}
 .veil{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:18px;background:#050a12c7;backdrop-filter:blur(7px)}#login{background:var(--bg)}
 .box{width:min(420px,100%);max-height:80vh;overflow:auto;background:#192638;border:1px solid #34465d;border-radius:16px;padding:21px;box-shadow:0 24px 80px #000a}
 .pill svg{margin-right:7px}.pill.coffee{background:#fd0;border-color:#fd0;color:#000}.pill.coffee:hover{filter:brightness(1.05)}
@@ -97,8 +101,8 @@ input:focus,.picker:focus-visible{border-color:var(--blue);box-shadow:0 0 0 3px 
 </style></head><body>
 <div class="veil" id="login" hidden><div class="box"><div class="brand"><img class="logo" src="/icon.svg" alt=""><div><h2 style="margin:0">Welcome back</h2><div class="sub">VeraCrypt Manager</div></div></div>
 <p class="sub">Sign in to manage your encrypted volumes.</p><form id="loginForm"><label>Username<input id="user" autocomplete="username" required></label>
-<label>Password<input id="pass" type="password" autocomplete="current-password" required></label><label id="codeRow" hidden>Authentication or recovery code<input id="code" autocomplete="one-time-code"></label><button class="btn">Sign in</button><div class="meta" id="err"></div></form></div></div>
-<div class="veil" id="pick" hidden><div class="box"><h2>Select volume file</h2><div class="stack" id="files"></div></div></div>
+<div class="field"><label for="pass">Password</label><span class="reveal"><input id="pass" type="password" autocomplete="current-password" required><button type="button" class="eye" data-for="pass" data-name="password" aria-label="Show password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></span></div><label id="codeRow" hidden>Authentication or recovery code<input id="code" autocomplete="one-time-code"></label><button class="btn">Sign in</button><div class="meta" id="err"></div></form></div></div>
+<div class="veil" id="pick" hidden><section class="dlg-box" role="dialog" aria-modal="true" aria-labelledby="pickTitle"><header class="picker-head"><h3 id="pickTitle"></h3><button class="picker-close" id="pickClose" type="button" aria-label="Close">×</button></header><div class="stack pick-list" id="files"></div></section></div>
 <div class="set-veil" id="settingsVeil" role="presentation" aria-hidden="true"><section class="set-box" role="dialog" aria-modal="true" aria-labelledby="setTitle">
 <header class="picker-head"><h3 id="setTitle">Settings</h3><button class="picker-close" id="setClose" type="button" aria-label="Close">×</button></header>
 <div class="set-body">
@@ -120,38 +124,80 @@ input:focus,.picker:focus-visible{border-color:var(--blue);box-shadow:0 0 0 3px 
 <div class="set-row" style="justify-content:flex-start"><a class="btn" id="buyCoffee" href="https://buymeacoffee.com/billyj" target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a><a class="btn secondary" id="githubLink" href="https://github.com/billyj80/veracrypt" target="_blank" rel="noopener noreferrer"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>GitHub</a></div>
 </section>
 </div></section></div>
-<div class="dlg-veil" id="dlgVeil"><section class="dlg-box warn" role="alertdialog"><header class="dlg-head"><span class="dlg-icon">!</span><h3>Block HTTP</h3></header><div class="dlg-msg">Block plain HTTP?
-
-Only HTTPS connections will be allowed from now on. You are on HTTPS now, so you will not be locked out.</div><div class="dlg-actions"><button type="button" class="btn secondary" id="dlgCancel">Cancel</button><button type="button" class="btn" id="dlgOk">Block HTTP</button></div></section></div>
+<div class="dlg-veil" id="dlgVeil"><section class="dlg-box warn" role="alertdialog"><header class="dlg-head"><span class="dlg-icon">!</span><h3 id="dlgTitle"></h3></header><div class="dlg-msg" id="dlgMsg"></div><div class="dlg-actions"><button type="button" class="btn secondary" id="dlgCancel">Cancel</button><button type="button" class="btn" id="dlgOk">OK</button></div></section></div>
 <main class="wrap"><header class="top"><div class="brand"><img class="logo" src="/icon.svg" alt=""><div><h1>VeraCrypt Manager</h1><div class="sub">Mount encrypted volumes into ZimaOS Files</div></div></div>
-<div class="brand" style="flex-wrap:wrap"><div class="pill" id="count">Loading…</div><button class="logout-pill" id="out" type="button">Log out</button><button class="logout-pill icon-only" id="set" type="button" title="Settings" aria-label="Settings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></header>
+<div class="brand" style="flex-wrap:wrap"><div class="pill" id="count">Loading…</div><button class="logout-pill" id="out" type="button">Log out</button><button class="logout-pill icon-only" id="set" type="button" aria-label="Settings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></header>
 <div class="grid"><section class="panel"><h2>Mounted volumes</h2><div id="list"></div></section>
 <section class="panel"><h2>Mount a volume</h2><form id="mountForm"><label>Volume file<button type="button" class="picker" id="file">Choose a file…</button></label>
-<label>Password<input id="pw" type="password" autocomplete="off" required></label><label>PIM<input id="pim" type="number" min="0" placeholder="Leave empty if none"></label>
-<label class="check"><input id="ro" type="checkbox">Read-only</label><button class="btn" id="go">Mount</button><div class="meta" id="msg" role="status"></div></form></section></div></main>
+<div class="field"><label for="pw">Password</label><span class="reveal"><input id="pw" type="password" autocomplete="off" required><button type="button" class="eye" data-for="pw" data-name="password" aria-label="Show password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></span></div><div class="field"><label for="pim">PIM</label><span class="reveal"><input id="pim" type="password" inputmode="numeric" pattern="[0-9]*" data-msg="Digits only" autocomplete="off" placeholder="Leave empty if none"><button type="button" class="eye" data-for="pim" data-name="PIM" aria-label="Show PIM"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></span></div>
+<label class="check"><input id="ro" type="checkbox">Read-only</label><button class="btn" id="go">Mount</button><div class="meta" id="msg" role="status"></div></form></section></div>
+<div class="grid more"><section class="panel"><h2>Create a volume</h2><form id="createForm"><label>File name<input id="cname" required maxlength="100" placeholder="documents.hc"></label><label>Size<input id="csize" required inputmode="numeric" pattern="[1-9][0-9]*" data-msg="Whole number"></label><label>Unit<select id="cunit"><option value="M">MB</option><option value="G">GB</option></select></label><label>File system<select id="cfs"><option value="exFAT">exFAT</option><option value="ext4">ext4</option><option value="NTFS">NTFS</option><option value="FAT">FAT</option></select></label><div class="field"><label for="cpw">Password</label><span class="reveal"><input id="cpw" type="password" autocomplete="new-password" required><button type="button" class="eye" data-for="cpw" data-name="password" aria-label="Show password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></span></div><div class="field"><label for="cpw2">Confirm password</label><span class="reveal"><input id="cpw2" type="password" autocomplete="new-password" required><button type="button" class="eye" data-for="cpw2" data-name="password" aria-label="Show password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></span></div><div class="field"><label for="cpim">PIM</label><span class="reveal"><input id="cpim" type="password" inputmode="numeric" pattern="[0-9]*" data-msg="Digits only" autocomplete="off" placeholder="Leave empty if none"><button type="button" class="eye" data-for="cpim" data-name="PIM" aria-label="Show PIM"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></span></div><button class="btn job">Create volume</button></form></section>
+<section class="panel"><h2>Change volume password</h2><form id="changeForm"><label>Volume file<select id="hfile" required></select></label><label>Current hash algorithm<select id="hhash"><option value="">Detect automatically (slow)</option><option value="SHA-512">SHA-512</option><option value="SHA-256">SHA-256</option><option value="BLAKE2s-256">BLAKE2s-256</option><option value="Whirlpool">Whirlpool</option><option value="Streebog">Streebog</option><option value="Argon2id">Argon2id</option></select></label><div class="field"><label for="hold">Current password</label><span class="reveal"><input id="hold" type="password" autocomplete="off" required><button type="button" class="eye" data-for="hold" data-name="password" aria-label="Show password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></span></div><div class="field"><label for="holdpim">Current PIM</label><span class="reveal"><input id="holdpim" type="password" inputmode="numeric" pattern="[0-9]*" data-msg="Digits only" autocomplete="off" placeholder="Leave empty if none"><button type="button" class="eye" data-for="holdpim" data-name="PIM" aria-label="Show PIM"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></span></div><div class="field"><label for="hpw">New password</label><span class="reveal"><input id="hpw" type="password" autocomplete="new-password" required><button type="button" class="eye" data-for="hpw" data-name="password" aria-label="Show password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></span></div><div class="field"><label for="hpw2">Confirm new password</label><span class="reveal"><input id="hpw2" type="password" autocomplete="new-password" required><button type="button" class="eye" data-for="hpw2" data-name="password" aria-label="Show password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></span></div><div class="field"><label for="hpim">New PIM</label><span class="reveal"><input id="hpim" type="password" inputmode="numeric" pattern="[0-9]*" data-msg="Digits only" autocomplete="off" placeholder="Leave empty if none"><button type="button" class="eye" data-for="hpim" data-name="PIM" aria-label="Show PIM"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></span></div><div class="meta">Keep a backup copy of the volume file first. Keyfiles are not supported.</div><button class="btn job">Change password</button></form></section>
+<section class="panel"><h2>Delete a volume</h2><form id="deleteForm"><label>Volume file<select id="dfile" required></select></label>
+<label>Type the file name to confirm<input id="dconfirm" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+<div class="meta">This permanently deletes the file and everything in it. It cannot be undone.</div><button class="btn danger job">Delete volume</button></form></section></div>
+<div class="meta" id="job" role="status"></div></main>
 <script>
 const $=id=>document.getElementById(id),el=(t,c,x)=>Object.assign(document.createElement(t),{className:c,textContent:x});let file="";
 async function api(path,body){const r=await fetch(path,body&&{method:"POST",headers:{"X-VC":"1"},body:JSON.stringify(body)});
 const d=await r.json().catch(()=>({}));if(r.status===401)$("login").hidden=false;if(!r.ok)throw d;return d}
-function choose(f){file=f;$("file").textContent=f||"Choose a file…";$("pick").hidden=true}
+function reveal(b,show){$(b.dataset.for).type=show?"text":"password";b.classList.toggle("on",show);b.setAttribute("aria-label",(show?"Hide ":"Show ")+b.dataset.name)}
+document.querySelectorAll(".eye").forEach(b=>b.onclick=()=>reveal(b,$(b.dataset.for).type==="password"));
+const hideAll=form=>$(form).querySelectorAll(".eye").forEach(b=>reveal(b,false));
+function choose(f){file=f;$("file").textContent=f||"Choose a file…"}
 async function load(){const s=await api("/state");$("login").hidden=true;
 $("count").textContent=s.mounted.length+" mounted";$("count").classList.toggle("on",s.mounted.length>0);
-$("files").replaceChildren(...s.files.map(f=>{const b=el("button","picker",f);b.onclick=()=>choose(f);return b}));
-if(!s.files.length)$("files").append(el("div","meta","No files in /DATA/vera-vaults"));
+FILES=s.files;
+for(const id of["hfile","dfile"]){const v=$(id).value;$(id).replaceChildren(new Option("Choose a file…",""),...s.files.map(f=>new Option(f,f)));$(id).value=s.files.includes(v)?v:""}syncSelects();showJob(s.job);
 $("list").replaceChildren(...s.mounted.map(n=>{const d=el("div","route",""),b=el("button","btn danger","Unmount");b.onclick=()=>run("/unmount",{name:n});d.append(el("div","",n),b);return d}));
 if(!s.mounted.length)$("list").append(el("div","meta","Nothing mounted."))}
+let timer,wasBusy=false;
+function showJob(j){if(wasBusy&&!j.busy&&j.msg.includes("failed"))warn(j.msg,"Something went wrong");wasBusy=j.busy;$("job").textContent=j.msg;document.querySelectorAll(".job").forEach(b=>b.disabled=j.busy);clearTimeout(timer);if(j.busy)timer=setTimeout(()=>load().catch(()=>{}),3000)}
+async function startJob(form,path,body){try{const r=await api(path,body);if(r.started){$(form).reset();hideAll(form)}await load();if(!r.started)warn(r.msg)}catch(e){warn("Request failed")}$("job").scrollIntoView({block:"nearest"})}
+$("createForm").onsubmit=e=>{e.preventDefault();if($("cpw").value!==$("cpw2").value){warn("The passwords do not match");return}
+startJob("createForm","/create",{name:$("cname").value,size:$("csize").value,unit:$("cunit").value,fs:$("cfs").value,password:$("cpw").value,pim:$("cpim").value})};
+$("changeForm").onsubmit=e=>{e.preventDefault();if($("hpw").value!==$("hpw2").value){warn("The new passwords do not match");return}
+startJob("changeForm","/change",{file:$("hfile").value,hash:$("hhash").value,password:$("hold").value,pim:$("holdpim").value,newPassword:$("hpw").value,newPim:$("hpim").value})};
+$("dfile").onchange=()=>{$("dconfirm").value=""};
+$("deleteForm").onsubmit=async e=>{e.preventDefault();const f=$("dfile").value;if($("dconfirm").value!==f){warn("The name you typed does not match");return}
+if(!await askConfirm("Permanently delete "+f+"? Everything in it will be lost.",{title:"Delete volume",confirmText:"Delete",tone:"danger"}))return;
+try{const r=await api("/delete",{file:f,confirm:$("dconfirm").value});if(r.deleted){$("deleteForm").reset();if(file===f)choose("")}await load();if(r.deleted)$("job").textContent=r.msg;else warn(r.msg)}catch(x){warn("Request failed")}$("job").scrollIntoView({block:"nearest"})};
 async function run(path,body){$("msg").textContent="Working, this can take a minute…";$("go").disabled=true;
-try{$("msg").textContent=(await api(path,body)).msg}catch(e){$("msg").textContent="Request failed"}$("go").disabled=false;load().catch(()=>{})}
-$("file").onclick=()=>{$("pick").hidden=false;load().catch(()=>{})};$("pick").onclick=e=>{if(e.target===$("pick"))$("pick").hidden=true};
-$("mountForm").onsubmit=e=>{e.preventDefault();if(!file){$("msg").textContent="Choose a volume file";return}
-run("/mount",{file,password:$("pw").value,pim:$("pim").value,ro:$("ro").checked});$("pw").value=""};
-$("loginForm").onsubmit=async e=>{e.preventDefault();try{await api("/login",{user:$("user").value,password:$("pass").value,code:$("code").value});$("pass").value=$("code").value="";$("codeRow").hidden=true;$("err").textContent="";load()}
+let m;try{m=(await api(path,body)).msg}catch(e){m="Request failed"}$("msg").textContent=m;if(!/^(Mounted|Unmounted) /.test(m)){$("msg").textContent="";warn(m,"Something went wrong")}$("go").disabled=false;load().catch(()=>{})}
+let FILES=[],opener;
+const closeList=()=>{$("pick").hidden=true;if(opener)opener.focus()};
+function openList(title,items,current,onPick){opener=document.activeElement;$("pickTitle").textContent=title;
+$("files").replaceChildren(...items.map(([v,t])=>{const b=el("button","picker"+(v===current?" sel":""),t);b.type="button";b.onclick=()=>{closeList();onPick(v)};return b}));
+if(!items.length)$("files").append(el("div","meta","No files in /DATA/vera-vaults"));
+$("pick").hidden=false;($("files").querySelector(".sel,button")||$("pickClose")).focus()}
+$("file").onclick=async()=>{await load().catch(()=>{});openList("Select volume file",FILES.map(f=>[f,f]),file,choose)};
+$("pickClose").onclick=closeList;$("pick").onclick=e=>{if(e.target===$("pick"))closeList()};
+$("pick").onkeydown=e=>{if(e.key==="Escape")closeList()};
+const selects=[...document.querySelectorAll("select")].map(sel=>{const b=el("button","picker",""),name=sel.parentNode.firstChild.textContent;b.type="button";sel.className="native";sel.after(b);
+b.onclick=()=>openList(name,[...sel.options].filter(o=>!sel.required||o.value).map(o=>[o.value,o.text]),sel.value,v=>{sel.value=v;sel.dispatchEvent(new Event("change"));syncSelects()});return[sel,b]});
+function syncSelects(){for(const[sel,b]of selects)b.textContent=sel.selectedOptions[0]?.text||"Choose a file…"}
+document.addEventListener("reset",()=>setTimeout(syncSelects));syncSelects();
+$("mountForm").onsubmit=e=>{e.preventDefault();if(!file){warn("Choose a volume file");return}
+run("/mount",{file,password:$("pw").value,pim:$("pim").value,ro:$("ro").checked});$("pw").value=$("pim").value="";hideAll("mountForm")};
+$("loginForm").onsubmit=async e=>{e.preventDefault();try{await api("/login",{user:$("user").value,password:$("pass").value,code:$("code").value});$("pass").value=$("code").value="";hideAll("loginForm");$("codeRow").hidden=true;$("err").textContent="";load()}
 catch(x){if(x.twofa){const had=!$("codeRow").hidden;$("codeRow").hidden=false;$("code").focus();$("err").textContent=had?"Wrong code":""}else $("err").textContent=x.msg||"Wrong username or password"}};
 let settingsData,tfaView="idle",tfaSetup=null,tfaCodes=null;
 const q=x=>document.querySelector(x),esc=v=>String(v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 async function call(url,o={}){try{return await api(url,o.method?JSON.parse(o.body||"{}"):undefined)}catch(x){throw new Error(x.msg||"Request failed")}}
-const showAlert=async m=>{q("#setErr").textContent=m};
-const askConfirm=()=>new Promise(done=>{const v=q("#dlgVeil"),end=ok=>{v.classList.remove("show");done(ok)};v.classList.add("show");q("#dlgOk").onclick=()=>end(true);q("#dlgCancel").onclick=()=>end(false)});
+const showAlert=(m,o={})=>warn(m,o.title||"Something went wrong");
+function askConfirm(msg,o={}){return new Promise(done=>{const v=q("#dlgVeil"),ok=q("#dlgOk"),no=q("#dlgCancel"),back=document.activeElement;
+q("#dlgVeil .dlg-box").className="dlg-box "+(o.tone||"warn");q("#dlgTitle").textContent=o.title||"Check this";q("#dlgMsg").textContent=msg;
+ok.textContent=o.confirmText||"OK";ok.className="btn"+(o.tone==="danger"?" danger":"");no.hidden=!!o.alert;
+const end=r=>{v.classList.remove("show");v.onkeydown=null;if(back)back.focus();done(r)};
+ok.onclick=()=>end(true);no.onclick=()=>end(false);
+v.onkeydown=e=>{if(e.key==="Escape")end(false);if(e.key==="Tab"){e.preventDefault();(document.activeElement===ok&&!no.hidden?no:ok).focus()}};
+v.classList.add("show");setTimeout(()=>(o.tone==="danger"?no:ok).focus(),50)})}
+const warn=(msg,title)=>askConfirm(msg,{alert:true,title});
+// Themed replacement for the browser's form validation bubbles
+let warned=false;
+document.addEventListener("invalid",e=>{e.preventDefault();if(warned)return;warned=true;setTimeout(()=>warned=false);
+const i=e.target,l=i.labels[0],name=(l?l.firstChild.textContent:"This field").trim();(i.classList.contains("native")?i.nextElementSibling:i).focus();
+warn(i.validity.valueMissing?(i.tagName==="SELECT"?"Choose an option for: ":"Please fill in: ")+name:name+": "+(i.dataset.msg||i.validationMessage),"Missing or invalid")},true);
 // Block HTTP (HTTPS only)
 function renderHttpSec(){
   const h=settingsData&&settingsData.httpsOnly;if(!h)return;
@@ -259,10 +305,10 @@ def mounted():
         points = [l.split()[1].replace("\\040", " ") for l in f]
     return sorted({p[len(MNT) + 1:] for p in points if p.startswith(MNT + "/")})
 
-def vc(args, stdin=None):
+def vc(args, stdin=None, timeout=300):
     try:
         r = subprocess.run(["veracrypt", "--text", "--non-interactive", *args], input=stdin,
-                           capture_output=True, text=True, timeout=300)
+                           capture_output=True, text=True, timeout=timeout)
         return r.returncode == 0, (r.stderr or r.stdout).strip()
     except subprocess.TimeoutExpired:
         return False, "VeraCrypt timed out"
@@ -271,6 +317,8 @@ def mount(d):
     f, pw, pim = d.get("file", ""), d.get("password", ""), str(d.get("pim") or "0")
     if f not in files() or not pw or not pim.isdigit():
         return "Choose a file and enter its password"
+    if f == JOB["file"]:
+        return "That volume is busy, wait for it to finish"
     name = re.sub(r"[^\w .-]", "_", os.path.splitext(os.path.basename(f))[0]).strip(". ") or "volume"
     if name in mounted():
         return f"'{name}' is already mounted"
@@ -282,6 +330,98 @@ def mount(d):
     args += os.environ.get("VC_EXTRA", "").split()
     ok, err = vc(args + ["--mount", os.path.join(VAULTS, f), target], pw + "\n")
     return f"Mounted as {name}" if ok else f"Mount failed: {err}"
+
+JOB = {"busy": False, "msg": "", "file": ""}
+JOBLOCK = threading.Lock()
+HASHES = ("", "SHA-512", "SHA-256", "BLAKE2s-256", "Whirlpool", "Streebog", "Argon2id")
+
+def check_new(pw, pim):
+    if not pw or "\n" in pw or not pim.isdigit():
+        return "Enter a password. PIM must be digits only"
+    if len(pw.encode()) < 20 and 0 < int(pim) < 485:
+        return "Passwords under 20 characters need a PIM of 485 or more, or an empty PIM"
+
+def start(file, label, work):
+    with JOBLOCK:
+        if JOB["busy"]:
+            return {"msg": "Another create or password change is still running"}
+        JOB.update(busy=True, msg=label + ". This can take a long time.", file=file)
+    def go():
+        try:
+            msg = work()
+        except Exception as e:
+            msg = f"Failed: {e}"
+        JOB.update(busy=False, msg=msg, file="")
+    threading.Thread(target=go, daemon=True).start()
+    return {"started": True}
+
+def create(d):
+    name, size, unit, fs = (str(d.get(k, "")) for k in ("name", "size", "unit", "fs"))
+    pw, pim = str(d.get("password", "")), str(d.get("pim") or "0")
+    name = name.strip()
+    if not re.fullmatch(r"\w[\w .-]*", name) or not size.isdigit() or not int(size) or unit not in ("M", "G") or fs not in ("exFAT", "ext4", "NTFS", "FAT"):
+        return {"msg": "Check the file name and size. Names use letters, numbers, spaces, dots and dashes"}
+    if not name.lower().endswith(".hc"):
+        name += ".hc"
+    path = os.path.join(VAULTS, name)
+    if check_new(pw, pim):
+        return {"msg": check_new(pw, pim)}
+    if os.path.exists(path):
+        return {"msg": "A file with that name already exists"}
+
+    def work():
+        args = ["--create", path, "--stdin", f"--size={size}{unit}", "--volume-type=normal", "--encryption=AES",
+                "--hash=SHA-512", f"--filesystem={fs}", f"--pim={pim}", "--keyfiles=", "--random-source=/dev/urandom"]
+        args += os.environ.get("VC_EXTRA", "").split()
+        existed = os.path.exists(path)
+        ok, err = vc(args, pw + "\n", timeout=86400)
+        if not ok and not existed and os.path.exists(path):
+            os.remove(path)  # never leave a half-made volume behind
+        return f"Created {name}" if ok else f"Create failed: {err[-400:]}"
+    return start(name, f"Creating {name}", work)
+
+def change(d):
+    f, kdf = str(d.get("file", "")), str(d.get("hash", ""))
+    old, oldpim = str(d.get("password", "")), str(d.get("pim") or "0")
+    new, newpim = str(d.get("newPassword", "")), str(d.get("newPim") or "0")
+    if f not in files() or not old or "\n" in old or not oldpim.isdigit() or kdf not in HASHES:
+        return {"msg": "Choose a file and enter its current password"}
+    if check_new(new, newpim):
+        return {"msg": check_new(new, newpim)}
+    if re.sub(r"[^\w .-]", "_", os.path.splitext(os.path.basename(f))[0]).strip(". ") in mounted():
+        return {"msg": "Unmount the volume first"}
+
+    def work():
+        # VeraCrypt only reads a new password from its prompts, so answer them on stdin
+        # (keeps both passwords out of the process list)
+        args = ["veracrypt", "--text", "--change", os.path.join(VAULTS, f), f"--pim={oldpim}", f"--new-pim={newpim}",
+                "--keyfiles=", "--new-keyfiles=", "--random-source=/dev/urandom"]
+        if kdf:
+            args.append(f"--hash={kdf}")
+        confirm = "y\n" if len(new.encode()) < 20 else ""  # accepts the short password warning
+        r = subprocess.run(args, input=f"{old}\n{new}\n{confirm}{new}\n", capture_output=True, text=True, timeout=3600)
+        if r.returncode == 0:
+            return f"Password changed for {f}"
+        if "Incorrect password" in r.stdout + r.stderr:
+            return "Change failed: wrong current password, PIM or hash algorithm"
+        return f"Change failed: {(r.stderr or r.stdout).strip()[-400:]}"
+    return start(f, f"Changing the password for {f}", work)
+
+def delete(d):
+    f = str(d.get("file", ""))
+    with JOBLOCK:
+        if f not in files() or d.get("confirm") != f:
+            return {"msg": "Choose a file and type its name to confirm"}
+        if f == JOB["file"]:
+            return {"msg": "That volume is busy, wait for it to finish"}
+        name = re.sub(r"[^\w .-]", "_", os.path.splitext(os.path.basename(f))[0]).strip(". ") or "volume"
+        if name in mounted():
+            return {"msg": "Unmount the volume first"}
+        try:
+            os.remove(os.path.join(VAULTS, f))
+        except OSError as e:
+            return {"msg": f"Delete failed: {e.strerror}"}
+    return {"deleted": True, "msg": f"Deleted {f}"}
 
 def unmount(d):
     name = d.get("name", "")
@@ -333,7 +473,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(PAGE, "text/html")
         if self.token() not in SESSIONS:
             return self.send("{}", code=401)
-        self.send(json.dumps({"files": files(), "mounted": mounted()}))
+        self.send(json.dumps({"files": files(), "mounted": mounted(), "job": {"busy": JOB["busy"], "msg": JOB["msg"]}}))
 
     def do_POST(self):
         if self.blocked():
@@ -397,6 +537,8 @@ class H(BaseHTTPRequestHandler):
                 del CFG["twoFactor"]
                 save()
             return self.send("{}")
+        if self.path in ("/create", "/change", "/delete"):
+            return self.send(json.dumps({"create": create, "change": change, "delete": delete}[self.path[1:]](data)))
         action = {"/mount": mount, "/unmount": unmount}.get(self.path)
         if not action:
             return self.send("{}", code=404)

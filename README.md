@@ -1,8 +1,17 @@
-# VeraCrypt for ZimaOS
+# VeraCrypt for ZimaOS 2.0
 
 Mount your VeraCrypt volumes on ZimaOS and access them from the Files app.
 
-A Docker container with the VeraCrypt console and a web page to mount and unmount encrypted volume files (amd64).
+A Docker container with the VeraCrypt console and a web page to create, mount, unmount and delete encrypted volume files and change their passwords (amd64).
+
+## What's new in 2.0
+
+- Create new volumes (exFAT, ext4, NTFS or FAT).
+- Change a volume's password and PIM.
+- Delete volumes, after typing the file name and confirming.
+- The PIM is now hidden like a password, without number arrows.
+- Eye buttons show or hide passwords and PIMs, including on the sign-in screen.
+- Warnings, file lists and dropdowns use popups in the app's own theme.
 
 ## Screenshots
 
@@ -70,6 +79,16 @@ If mounted volumes don't appear in Files, ZimaOS may have dropped the `rshared` 
 4. Open `http://<nas-ip>:8197` and sign in.
 
 Mounted volumes appear in Files under `vera-drives/`.
+
+## Managing volumes
+
+- **Create**: enter a file name, size, file system and password. Volumes use AES with SHA-512 and are saved in `/DATA/vera-vaults`.
+- **Change password**: unmount the volume first and keep a backup copy of the file. Choose the current hash algorithm if you know it, because automatic detection can take many minutes.
+- **Delete**: permanent. The volume must be unmounted.
+
+Passwords under 20 characters need a PIM of 485 or more, or an empty PIM.
+
+Creating a volume and changing a password run in the background, one at a time. Do not restart the container until they finish.
 
 ## Settings
 

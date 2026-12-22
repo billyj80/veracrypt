@@ -1,7 +1,7 @@
 services:
   veracrypt:
     build: .
-    image: veracrypt-console:local
+    image: veracrypt-console:2.0
     container_name: veracrypt
     privileged: true
     init: true
