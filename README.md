@@ -1,18 +1,28 @@
-# VeraCrypt for ZimaOS 2.2
+# VeraCrypt for ZimaOS 2.3
 
 Mount your VeraCrypt volumes on ZimaOS and access them from the Files app.
 
-A Docker container with the VeraCrypt console and a web page to create, mount, unmount and delete encrypted volume files and change their passwords (amd64).
+A Docker container with the VeraCrypt console and a web page to create, mount, unmount, rename and delete encrypted volume files and change their passwords (amd64).
+
+## What's new in 2.3
+
+**Tidier Manage volumes**
+- Four buttons at the top: Create, Change password, Rename and Delete.
+- Only the section you pick is shown, starting with Create.
+
+**Rename volumes**
+- Rename a volume from Manage volumes, keeping its file extension.
+- Mounted volumes are protected, and existing files are never overwritten.
 
 ## What's new in 2.2
 
-**Confirmation popups**
+#**Confirmation popups**
 - Creating a volume or changing a password now asks you to confirm first.
 - A popup tells you when the job has finished, and whether it worked.
 
 ## What's new in 2.1
 
-**Manage volumes**
+#**Manage volumes**
 - A new hard drive button sits beside Settings.
 - Create, change password and delete now live together in one window, keeping the main page clean.
 
@@ -94,10 +104,11 @@ Mounted volumes appear in Files under `vera-drives/`.
 
 ## Managing volumes
 
-Click the hard drive button next to Settings to open **Manage volumes**.
+Click the hard drive button next to Settings to open **Manage volumes**. Pick **Create**, **Change password**, **Rename** or **Delete** at the top.
 
 - **Create**: enter a file name, size, file system and password. Volumes use AES with SHA-512 and are saved in `/DATA/vera-vaults`.
 - **Change password**: unmount the volume first and keep a backup copy of the file. Choose the current hash algorithm if you know it, because automatic detection can take many minutes.
+- **Rename**: unmount the volume first. The file extension is kept.
 - **Delete**: permanent. The volume must be unmounted.
 
 Passwords under 20 characters need a PIM of 485 or more, or an empty PIM.
