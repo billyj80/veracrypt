@@ -1,8 +1,18 @@
-# VeraCrypt for ZimaOS 2.3
+# VeraCrypt for ZimaOS 2.4
 
 Mount your VeraCrypt volumes on ZimaOS and access them from the Files app.
 
 A Docker container with the VeraCrypt console and a web page to create, mount, unmount, rename and delete encrypted volume files and change their passwords (amd64).
+
+## What's new in 2.4
+
+**Neater buttons**
+- The Manage volumes buttons are smaller, with each label on one line.
+- They now read Create volume, Change password, Rename volume and Delete volume.
+- Delete volume is red, like Unmount.
+
+**Settings**
+- Removed the extra gap above Support.
 
 ## What's new in 2.3
 
@@ -16,13 +26,13 @@ A Docker container with the VeraCrypt console and a web page to create, mount, u
 
 ## What's new in 2.2
 
-#**Confirmation popups**
+**Confirmation popups**
 - Creating a volume or changing a password now asks you to confirm first.
 - A popup tells you when the job has finished, and whether it worked.
 
 ## What's new in 2.1
 
-#**Manage volumes**
+**Manage volumes**
 - A new hard drive button sits beside Settings.
 - Create, change password and delete now live together in one window, keeping the main page clean.
 
@@ -104,12 +114,12 @@ Mounted volumes appear in Files under `vera-drives/`.
 
 ## Managing volumes
 
-Click the hard drive button next to Settings to open **Manage volumes**. Pick **Create**, **Change password**, **Rename** or **Delete** at the top.
+Click the hard drive button next to Settings to open **Manage volumes**. Pick **Create volume**, **Change password**, **Rename volume** or **Delete volume** at the top.
 
-- **Create**: enter a file name, size, file system and password. Volumes use AES with SHA-512 and are saved in `/DATA/vera-vaults`.
+- **Create volume**: enter a file name, size, file system and password. Volumes use AES with SHA-512 and are saved in `/DATA/vera-vaults`.
 - **Change password**: unmount the volume first and keep a backup copy of the file. Choose the current hash algorithm if you know it, because automatic detection can take many minutes.
-- **Rename**: unmount the volume first. The file extension is kept.
-- **Delete**: permanent. The volume must be unmounted.
+- **Rename volume**: unmount the volume first. The file extension is kept.
+- **Delete volume**: permanent. The volume must be unmounted.
 
 Passwords under 20 characters need a PIM of 485 or more, or an empty PIM.
 
